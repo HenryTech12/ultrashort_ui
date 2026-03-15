@@ -20,6 +20,7 @@ function App() {
   const [result, setResult] = useState<ShortenResponse | null>(null);
   const [copied, setCopied] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [slowRequest, setSlowRequest] = useState(false);
 
   const addToast = (type: 'success' | 'error', message: string) => {
     const id = Date.now();
@@ -43,6 +44,11 @@ function App() {
     setLoading(true);
     setResult(null);
     setCopied(false);
+    setSlowRequest(false);
+
+    const slowRequestTimer = setTimeout(() => {
+      setSlowRequest(true);
+    }, 3000);
 
     try {
       const response = await axios.post<ShortenResponse>(
@@ -55,9 +61,13 @@ function App() {
         }
       );
 
+      clearTimeout(slowRequestTimer);
+      setSlowRequest(false);
       setResult(response.data);
       addToast('success', 'URL shortened successfully!');
     } catch (error: any) {
+      clearTimeout(slowRequestTimer);
+      setSlowRequest(false);
       if (error.response?.status === 429) {
         addToast('error', 'Rate limit exceeded. Please try again later.');
       } else if (error.response?.status === 500) {
@@ -162,11 +172,20 @@ function App() {
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
-                className="mt-8 text-center"
+                className="mt-8 text-center space-y-3"
               >
                 <p className="text-gray-400 text-sm">
                   Starting service... This may take a moment on first request.
                 </p>
+                {slowRequest && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="bg-amber-500/20 border border-amber-500/50 rounded-xl px-4 py-3 text-amber-100 text-sm"
+                  >
+                    Taking longer than expected. Render free tier is likely cold-starting. Please wait...
+                  </motion.div>
+                )}
               </motion.div>
             )}
 
